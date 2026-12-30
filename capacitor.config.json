@@ -1,0 +1,8 @@
+{
+  "appId": "com.bok.vr",
+  "appName": "BOK VR",
+  "webDir": "www",
+  "ios": {
+    "contentInset": "automatic"
+  }
+}
