@@ -15,6 +15,13 @@ jobs:
       - run: npm ci || npm install
       - run: npm install @capacitor/core @capacitor/cli @capacitor/ios
       - run: npx cap add ios
+      - name: Set iOS App Icon
+  run: |
+    ICON_DIR="ios/App/App/Assets.xcassets/AppIcon.appiconset"
+    mkdir -p "$ICON_DIR"
+    for size in 40 58 60 76 80 87 120 152 167 180 1024; do
+      sips -z "$size" "$size" icon.png --out "$ICON_DIR/icon-${size}.png"
+    done
       - run: npx cap sync ios
       - name: Build unsigned iOS app
         run: |
