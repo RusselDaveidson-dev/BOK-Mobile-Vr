@@ -1,0 +1,839 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>BOK VR</title>
+<meta name="claude:search" content="BOK VR is a 3D chicken tag game for phones where two joysticks or your camera-tracked hands move a chicken’s yellow feet to push, leap and climb. It has computer-controlled chickens called Boks, a treehouse computer and a split-screen VR view.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--panel:#f4fbe8;--ink:#183a22;--banana:#ffc928;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--panel:#132a1b;--ink:#eaf7df}}
+:root[data-theme=dark]{--panel:#132a1b;--ink:#eaf7df}
+html,body{height:100%;margin:0;overflow:hidden;background:#8fd3ee;font-family:Fredoka,system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+canvas{position:fixed;inset:0;touch-action:none}
+.stick{--s:136px;--c:var(--banana);position:fixed;bottom:calc(18px + env(safe-area-inset-bottom,0px));width:min(var(--s),calc(50vw - 18px),80vh);aspect-ratio:1;border-radius:50%;background:#0003;border:3px solid var(--c);touch-action:none}
+#L{left:12px}#R{right:12px}
+.knob{position:absolute;left:29%;top:29%;width:42%;height:42%;border-radius:50%;background:var(--c);pointer-events:none}
+.knob.on{box-shadow:0 0 0 5px #fff,0 0 16px 8px #fff}
+#gear{position:fixed;right:12px;top:calc(60px + env(safe-area-inset-top,0px))}
+#gyrobtn{position:fixed;right:12px;top:calc(110px + env(safe-area-inset-top,0px))}
+#recenter{position:fixed;right:132px;top:calc(110px + env(safe-area-inset-top,0px))}
+#hands{position:fixed;right:132px;top:calc(60px + env(safe-area-inset-top,0px))}
+#irl{position:fixed;left:12px;top:calc(70px + env(safe-area-inset-top,0px));width:min(32vw,170px);background:var(--panel);color:var(--ink);border-radius:12px;overflow:hidden;font-size:12px;z-index:1}
+#irl video{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;background:#000}
+#irl>div:last-child{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px;padding:4px 6px}
+#irl button{font-size:12px;padding:4px 8px}
+#panel{position:fixed;left:50%;transform:translateX(-50%);top:calc(10px + env(safe-area-inset-top,0px));width:min(300px,86vw);background:var(--panel);color:var(--ink);border-radius:16px;padding:12px 16px;z-index:3}
+#panel output{width:40px}
+#panel label{display:flex;align-items:center;gap:10px;margin:10px 0;font-weight:700}
+#panel input[type=range]{flex:1;min-width:0}
+#panel input[type=color]{width:44px;height:36px;border:0;padding:0;background:none}
+#hud{position:fixed;left:12px;right:130px;top:calc(10px + env(safe-area-inset-top,0px));color:#fff;text-shadow:0 2px 3px #000a;font-size:19px;font-weight:700;pointer-events:none}
+#hud small{display:block;font-size:14px;font-weight:500}
+button{font:700 17px Fredoka,system-ui,sans-serif;background:var(--banana);color:#2b2100;border:0;border-radius:12px;padding:10px 18px;z-index:2}
+#vr{position:fixed;right:12px;top:calc(10px + env(safe-area-inset-top,0px))}
+#start{position:fixed;inset:0;display:grid;place-items:center;background:#0006;padding:16px;z-index:4}
+#start div{background:var(--panel);color:var(--ink);border-radius:20px;padding:18px 24px;max-width:380px;max-height:85%;overflow:auto}
+h1{margin:0;font-size:32px}p{margin:8px 0;line-height:1.35}
+#hud2{display:none}#hud2 small{display:block;font-size:14px}
+body.vr #hud,body.vr #hud2{display:block;position:fixed;top:20%;left:8%;right:58%;text-align:center;font-size:14px;font-weight:700;color:#fff;text-shadow:0 2px 3px #000a;pointer-events:none}
+body.vr #hud2{left:58%;right:8%}
+body.vr .stick,body.vr #gear,body.vr #gyrobtn,body.vr #recenter,body.vr #hands,body.vr #panel{display:none}
+body.vr #irl{opacity:0;pointer-events:none}
+body.vr #vr{top:auto;right:auto;bottom:4px;left:50%;transform:translateX(-50%);font-size:12px;padding:5px 10px;opacity:.7}
+#view{position:relative}
+#ring{display:none;position:absolute;left:50%;top:50%;width:28%;aspect-ratio:1;transform:translate(-50%,-50%);border:3px dashed #fff;border-radius:50%}
+body.scan #ring{display:block}
+#wiz{position:fixed;inset:0;background:#000b;z-index:5;display:flex;align-items:flex-end;justify-content:center;padding:10px;box-sizing:border-box}
+#wiz[hidden]{display:none}
+#wiz .card{background:var(--panel);color:var(--ink);border-radius:16px;padding:8px 14px;max-width:560px;text-align:center}
+#wiz p{margin:4px 0 8px;font-size:16px}
+body.setup #irl{left:50%;top:calc(8px + env(safe-area-inset-top,0px));transform:translateX(-50%);width:min(60vw,62vh);z-index:6}
+body.setup #scan{display:none}
+body.scan #irlmsg{visibility:hidden}
+#zone,#zone2{position:fixed;left:0;right:0;top:27%;text-align:center;font-size:30px;font-weight:700;color:#fff;text-shadow:0 3px 8px #000d;pointer-events:none}
+#zone2{display:none}
+body.vr #zone{right:50%;font-size:17px}
+body.vr #zone2{display:block;left:50%;font-size:17px}
+</style>
+<div id="hud"></div><button id="vr">VR BOX</button><div id="hud2"></div><div id="zone"></div><div id="zone2"></div><button id="gear">Settings</button><button id="gyrobtn">Gyro: off</button><button id="recenter" hidden>Recenter</button><button id="hands">Hands: off</button>
+<div id="irl" hidden><div id="view"><video id="cam" autoplay playsinline muted></video><div id="ring"></div></div><div><span id="irlmsg"></span><button id="flip">Flip camera</button><button id="scan">Scan hand</button></div></div>
+<div class="stick" id="L"><div class="knob"></div></div>
+<div class="stick" id="R"><div class="knob"></div></div>
+<div id="panel" hidden>
+<b>Stick size and colour (game paused)</b>
+<label>Left <input type="range" id="sL" min="90" max="272" aria-label="Left stick size"><output id="pL"></output><input type="color" id="cL" aria-label="Left stick colour"></label>
+<label>Right <input type="range" id="sR" min="90" max="272" aria-label="Right stick size"><output id="pR"></output><input type="color" id="cR" aria-label="Right stick colour"></label>
+<label>VR lens fit <input type="range" id="lens" min="-20" max="20" aria-label="VR lens fit"></label>
+<button id="done">Done</button> <button id="trackbtn2">Track hands</button>
+</div>
+<div id="wiz" hidden><div class="card"><b id="wizStep"></b><p id="wizText"></p><button id="wizRedo">Start over</button> <button id="wizSkip">Skip step</button> <button id="wizCancel">Cancel</button></div></div>
+<div id="start"><div>
+<h1>BOK VR</h1>
+<p><b>Each stick moves one of your Bok’s feet.</b> While you hold it, that foot sticks to whatever it touches until you let go.</p>
+<p>Drag the screen to aim, because your feet reach where you look. Swipe down to walk, run or climb. A glowing stick means you’re stuck on.</p>
+<p>Climb up to the treehouse computer to pick your feather colour and how many Boks play.</p>
+<p>VR BOX: pair its remote, tap VR BOX, then slide your phone in. Push the stick down to hop forward, and double-press a button to recentre.</p>
+<button id="play">Play</button> <button id="trackbtn">Track hands</button>
+</div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const T=THREE,$=id=>document.getElementById(id),clamp=T.MathUtils.clamp;
+const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),UP=V(0,1,0);
+const ren=new T.WebGLRenderer({antialias:true});
+ren.setPixelRatio(Math.min(devicePixelRatio,1.5));
+document.body.prepend(ren.domElement);
+const scene=new T.Scene();
+scene.background=new T.Color(0x8fd3ee);
+scene.fog=new T.Fog(0x8fd3ee,28,85);
+const cam=new T.PerspectiveCamera(75,1,.05,100);
+scene.add(new T.HemisphereLight(0xffffff,0x446633,.85));
+const sun=new T.DirectionalLight(0xffffff,.55);sun.position.set(5,10,3);scene.add(sun);
+const mat=c=>new T.MeshLambertMaterial({color:c});
+function mesh(g,m,parent=scene,x=0,y=0,z=0){const o=new T.Mesh(g,m);o.position.set(x,y,z);parent.add(o);return o}
+
+/* arena: every solid is a box, so hands can grab all of it */
+const boxes=[];
+function block(x,y,z,w,h,d,c){
+  const m=mesh(new T.BoxGeometry(w,h,d),mat(c),scene,x,y+h/2,z);
+  boxes.push(new T.Box3(V(x-w/2,y,z-d/2),V(x+w/2,y+h,z+d/2)));
+  return m;
+}
+block(0,-10,0,44,10,44,0x57a346);
+// name, x from, x to, z from, z to
+const ZONES=[['Bok Forest',-22,22,-22,22],['Bok Caves',-18,18,-62,-22],['Bok Farm',-18,18,22,62],['Bok City',22,62,-18,18],['Bok Labs',-62,-22,-18,18]];
+const zoneAt=(x,z,m=0)=>ZONES.find(([,a,b,c,d])=>x>=a+m&&x<=b-m&&z>=c+m&&z<=d-m);
+for(const s of[-1,1])for(const t of[-1,1]){block(s*22,0,t*13.75,1,5,17.5,0x5f7356);block(t*13.75,0,s*22,17.5,5,1,0x6d8262)} // forest walls with doorways
+function sign(text,x,z,ry){
+  const map=canvasMap(320,64,g=>{g.fillStyle='#3b2a14';g.fillRect(0,0,320,64);g.fillStyle='#ffe08a';g.font='bold 40px sans-serif';g.textAlign='center';g.fillText(text,160,46)});
+  mesh(new T.PlaneGeometry(5,1),new T.MeshBasicMaterial({map}),scene,x,4.5,z).rotation.y=ry;
+}
+for(const[name,dx,dz,ry]of[['BOK CAVES',0,-1,0],['BOK FARM',0,1,Math.PI],['BOK CITY',1,0,-Math.PI/2],['BOK LABS',-1,0,Math.PI/2]]){
+  block(dx*22,4,dz*22,dx?1:10,1,dx?10:1,0x6d8262);
+  sign(name,dx*21.45,dz*21.45,ry);sign('BOK FOREST',dx*22.55,dz*22.55,ry+Math.PI);
+}
+const glow=(g,c,x,y,z)=>mesh(g,new T.MeshBasicMaterial({color:c}),scene,x,y,z);
+/* Bok Caves */
+block(0,-10,-42,36,10,40,0x4a4752);block(0,0,-62,37,7,1,0x3d3a46);
+for(const x of[-18,18])block(x,0,-42,1,7,40,0x3d3a46);
+block(0,6.4,-47,36,.6,30,0x34323c);
+for(const[x,z,w,h]of[[-10,-34,3,6.4],[9,-39,2.5,6.4],[-4,-48,4,2],[12,-52,3,3.5],[-12,-56,2.5,4],[3,-57,3,1.2],[0,-36,1.5,.8]])block(x,0,z,w,h,w,0x605d6c);
+for(let i=0;i<24;i++)glow(new T.ConeGeometry(.22,.9,5),[0x7ff6ff,0xd38cff,0x8cffb0][i%3],(i*13%32)-16,.45,-31-(i*7%30));
+/* Bok Farm */
+block(0,-10,42,36,10,40,0x9c7b46);block(0,0,62,37,3,1,0xa0703c);
+for(const x of[-18,18])block(x,0,42,1,3,40,0xa0703c);
+block(9,0,49,10,4,.4,0xb8372b);for(const x of[4.2,13.8])block(x,0,45,.4,4,8,0xb8372b);
+for(const x of[5.7,12.3])block(x,0,41,3.4,4,.4,0xc4473a);
+block(9,4,45,11,.5,9.4,0x6b2b1e);
+for(const[x,y,z]of[[-4,0,33],[-6.2,0,34],[-5,1,33.5],[4,0,35],[13,0,30]])block(x,y,z,2,1,1.4,0xe0bc45);
+mesh(new T.CylinderGeometry(1.6,1.6,7,12),mat(0xc9d0d4),scene,14,3.5,56);boxes.push(new T.Box3(V(12.6,0,54.6),V(15.4,7,57.4)));
+for(const z of[28,31])block(-13,0,z,8,.8,.3,0x8a6436);
+/* Bok City */
+const windows=canvasMap(64,64,g=>{g.fillStyle='#fff';g.fillRect(0,0,64,64);for(let i=0;i<16;i++){g.fillStyle=i%3?'#27324a':'#ffe36b';g.fillRect(6+i%4*15,6+(i>>2)*15,9,9)}});
+block(42,-10,0,40,10,36,0x55585f);block(62,0,0,1,5,37,0x6c7079);
+for(const z of[-18,18])block(42,0,z,40,5,1,0x6c7079);
+[[30,-11,6,9,0x9fb4d8],[40,-12,5,6,0xd8a48f],[52,-10,7,12,0xb7c7b0],[30,11,5,5,0xd9c58c],[42,11,6,10,0xc3a6d6],[54,10,6,7,0x9ccfd0],[58,-1,4,3,0xd88f8f],[36,3,2,1.2,0xc0c4cc],[47,-2,3,2.4,0xc0c4cc]]
+  .forEach(([x,z,w,h,c])=>{const m=block(x,0,z,w,h,w,c);if(h>4)m.material.map=windows});
+/* Bok Labs */
+block(-42,-10,0,40,10,36,0xd5dfe3);block(-62,0,0,1,5,37,0x9fc0cc);
+for(const z of[-18,18])block(-42,0,z,40,5,1,0x9fc0cc);
+for(const[x,z]of[[-30,-9],[-30,9],[-42,-10],[-42,10]]){
+  block(x,0,z,3.4,1,1.6,0xffffff);
+  [0x39d98a,0xff6b9d,0x4aa8ff].forEach((c,i)=>glow(new T.CylinderGeometry(.14,.22,.5,8),c,x-1+i,1.25,z));
+}
+block(-52,0,0,4,.8,4,0x7d8a94);for(const[x,z]of[[-52.8,-.6],[-51.4,.5],[-52,.9]])mesh(new T.SphereGeometry(.45,10,8),mat(0xfff3d6),scene,x,1.35,z).scale.y=1.35;
+for(const z of[-13,13]){const t=block(-55,0,z,3,4,3,0x66ffcc);t.material.transparent=true;t.material.opacity=.4}
+for(const z of[-5,5]){block(-60,0,z,1,3,2.4,0x334455);glow(new T.BoxGeometry(.05,1.2,1.8),0x39ff88,-59.45,2,z)}
+for(const[x,z,h]of[[-9,-8,4],[10,-10,5],[-12,9,3.5],[8,9,4.5],[0,-16,6],[16,1,3]]){
+  block(x,0,z,1.4,h,1.4,0x7a4b2a);
+  block(x,h,z,2.2,.6,2.2,0x2b7a3b);
+}
+for(const[x,z,w,h]of[[3,-3,2,.8],[4.8,-5,2,1.6],[6.8,-7,2,2.6],[-6,3,3,1],[-3,12,4,1.4],[13,13,3,2],[-15,-3,3,1.8]])
+  block(x,0,z,w,h,w,0x9a9f96);
+block(-4.4,3,-8,7.8,.4,1.8,0xa8743f);
+/* treehouse: hop up from the rock to the step to the floor */
+block(-6,0,-3,1.6,2.5,1.6,0x7a4b2a);
+block(-6,2.5,-3,5,.3,5,0xa8743f);
+block(-4.5,0,.3,1.4,1.9,1.4,0x8d6b46);
+block(-6,2.8,-5.4,5,2,.2,0x8d5a33);
+for(const x of[-8.4,-3.6])block(x,2.8,-3,.2,1,4.6,0x8d5a33);
+for(const x of[-8.3,-3.7])block(x,2.8,-.7,.2,2.4,.2,0x7a4b2a);
+block(-6,5.2,-3,5.6,.3,5.6,0x2b7a3b);
+function sprinkle(n,color,r,h,spot){ // many small plants in one draw call
+  const m=new T.InstancedMesh(new T.ConeGeometry(r,h,4),mat(color),n),o=new T.Object3D();
+  for(let i=0;i<n;i++){const[x,z]=spot(i);o.position.set(x,h/2,z);o.updateMatrix();m.setMatrixAt(i,o.matrix)}
+  m.frustumCulled=false;scene.add(m);
+}
+const lawn=()=>[Math.random()*40-20,Math.random()*40-20];
+sprinkle(200,0x3f8a34,.08,.25,lawn);sprinkle(20,0xffd84a,.08,.25,lawn);
+sprinkle(96,0x6fbf3f,.16,.7,i=>[-15+(i%12)*.9,44+Math.floor(i/12)*1.6]);
+
+/* physics helpers */
+function face(b,pt,r){
+  const d=[pt.x-b.min.x+r,b.max.x+r-pt.x,pt.y-b.min.y+r,b.max.y+r-pt.y,pt.z-b.min.z+r,b.max.z+r-pt.z];
+  const m=Math.min(...d);
+  if(m>0){const i=d.indexOf(m),n=V();n.setComponent(i>>1,i%2?1:-1);return{pos:pt.clone().addScaledVector(n,m),n}}
+}
+/* first thing between your body and where the hand is reaching */
+function touch(from,to){
+  for(let i=1;i<=12;i++){
+    const p=from.clone().lerp(to,i/12);
+    for(const b of boxes){const c=face(b,p,.12);if(c)return{pos:c.pos}}
+    for(const o of bots)if(p.distanceTo(o.p.clone().add(V(0,.25,0)))<.6)return{pos:p,on:o};
+  }
+}
+const q=V();
+function collide(p,v,r){
+  let floor=false;
+  for(const b of boxes){
+    if(p.x<b.min.x-r||p.x>b.max.x+r||p.z<b.min.z-r||p.z>b.max.z+r)continue;
+    b.clampPoint(p,q);
+    const d=p.clone().sub(q),l=d.length();
+    if(l>=r)continue;
+    if(l<1e-4){const c=face(b,p,r);p.copy(c.pos);const into=v.dot(c.n);if(into<0)v.addScaledVector(c.n,-into);if(c.n.y>.5)floor=true;continue}
+    d.divideScalar(l);p.addScaledVector(d,r-l);
+    const vn=v.dot(d);if(vn<0)v.addScaledVector(d,-vn);
+    if(d.y>.6)floor=true;
+  }
+  return floor;
+}
+
+/* gorillas */
+const claw=mat(0x3a2a10);
+function claws(pad,yellow){ // your foot, shared with every Bok
+  for(const i of[-1,0,1]){
+    const toe=mesh(new T.BoxGeometry(.055,.055,.22),yellow,pad,i*.09,-.02,-.17);toe.rotation.y=-i*.45;
+    mesh(new T.ConeGeometry(.025,.08,5),claw,toe,0,0,-.14).rotation.x=-Math.PI/2;
+  }
+  mesh(new T.BoxGeometry(.05,.05,.13),yellow,pad,0,-.02,.14);pad.scale.setScalar(1.5);
+}
+function legParts(leg,feathers,yellow){
+  mesh(new T.CylinderGeometry(.09,.083,.3,8),yellow,leg,0,.35,0);
+  for(const s of[-1,1])for(const y of[-.3,0,.3])mesh(new T.BoxGeometry(.025,.2,.1),feathers,leg,s*.08,y,0).rotation.z=s*.45;
+}
+function reachLeg(leg,from,to){const d=to.clone().sub(from);leg.position.copy(from).addScaledVector(d,.5);leg.scale.y=d.length();leg.quaternion.setFromUnitVectors(UP,d.normalize())}
+function chicken(color){
+  const g=new T.Group(),m=mat(color),red=mat(0xd92b2b),yellow=mat(0xf6c11c),dark=mat(0x15120f);
+  mesh(new T.SphereGeometry(.4,12,10),m,g,0,.02,-.04).scale.set(1,.9,1.2);
+  mesh(new T.CylinderGeometry(.14,.2,.34,8),m,g,0,.28,.22).rotation.x=.4; // neck
+  mesh(new T.SphereGeometry(.23,10,8),m,g,0,.48,.3);
+  for(const z of[.2,.3,.4])mesh(new T.BoxGeometry(.05,z===.3?.17:.11,.09),red,g,0,.72,z); // comb
+  mesh(new T.ConeGeometry(.09,.22,6),mat(0xf28c18),g,0,.46,.6).rotation.x=Math.PI/2; // beak
+  mesh(new T.BoxGeometry(.06,.13,.05),red,g,0,.32,.5);
+  for(const s of[-1,1])mesh(new T.SphereGeometry(.045,6,6),dark,g,s*.17,.55,.45);
+  for(const s of[-1,0,1])mesh(new T.BoxGeometry(.1,.42,.07),m,g,s*.11,.3,-.52).rotation.set(-.7,0,-s*.25); // tail
+  const legs=[-1,1].map(s=>{
+    const leg=mesh(new T.CylinderGeometry(.085,.065,1,8),m,g),foot=mesh(new T.BoxGeometry(.17,.1,.18),yellow,g,s*.6,-.38,.4);
+    foot.rotation.y=Math.PI;claws(foot,yellow);legParts(leg,m,yellow);reachLeg(leg,V(s*.34,.08,.05),foot.position);
+    return{s,leg,foot};
+  });
+  scene.add(g);
+  return{g,m,legs,color};
+}
+const P={p:V(0,.5,4),v:V(),it:false};
+const pool=[['Brown Bok',0x8a5a3b,-15,-15],['Blue Bok',0x3f6fd1,7,3],['Grey Bok',0x5b646e,-4,-9],['Green Bok',0x3f9b4f,-2,32],['Gold Bok',0xe0b030,46,2],['Red Bok',0xd9534f,-36,0],['Teal Bok',0x2bb3a3,3,-34],['Orange Bok',0xf08030,4,-14]]
+  .map(([name,c,x,z])=>({name,...chicken(c),p:V(x,.5,z),v:V(),dir:Math.random()*6.3,t:0,it:name==='Brown Bok'}));
+const bots=pool.slice(0,3),all=[P,...bots];
+const skin=mat(0xeeeeee);
+const hands=[-1,1].map(s=>{
+  const grip=mat(0xf6c11c); // your feet stay yellow
+  const h={s,grip,local:V(s*.55,-.3,-.95),off:V(s*.55,-.15,-.85),sx:0,sy:0,held:false,anchor:null,on:null,rel:V(),
+    mesh:mesh(new T.BoxGeometry(.17,.1,.18),grip),
+    arm:mesh(new T.CylinderGeometry(.085,.065,1,8),skin)};
+  claws(h.mesh,grip);legParts(h.arm,skin,grip);
+  return h;
+});
+
+/* controls */
+let yaw=0,pitch=-.42,heading=0,look=null,playing=false,vr=false,gyro=null,gyroOn=false,align=false,wasGyro=false,grace=10,safe=0,tags=0;
+ren.domElement.onpointerdown=e=>look={id:e.pointerId,x:e.clientX,y:e.clientY};
+addEventListener('pointermove',e=>{
+  if(!look||e.pointerId!==look.id)return;
+  yaw-=(e.clientX-look.x)*.007;
+  pitch=clamp(pitch-(e.clientY-look.y)*.005,-1.3,1);
+  look.x=e.clientX;look.y=e.clientY;
+});
+const endLook=e=>{if(look&&e.pointerId===look.id)look=null};
+addEventListener('pointerup',endLook);addEventListener('pointercancel',endLook);
+hands.forEach((h,i)=>{
+  const el=$(i?'R':'L'),knob=el.firstElementChild;let id=null;
+  const move=e=>{
+    const r=el.getBoundingClientRect();
+    let x=(e.clientX-r.left-r.width/2)/(r.width*.38),y=(r.top+r.height/2-e.clientY)/(r.width*.38);
+    const l=Math.max(1,Math.hypot(x,y));h.sx=x/l;h.sy=y/l;
+    knob.style.transform=`translate(${h.sx*r.width*.3}px,${-h.sy*r.width*.3}px)`;
+  };
+  el.onpointerdown=e=>{id=e.pointerId;el.setPointerCapture(id);h.held=true;move(e)};
+  el.onpointermove=e=>{if(e.pointerId===id)move(e)};
+  el.onpointerup=el.onpointercancel=e=>{if(e.pointerId!==id)return;id=null;h.held=false;h.sx=h.sy=0;knob.style.transform=''};
+});
+const keys={};let twin=false,lastDown=0,wasDown=false;
+addEventListener('keydown',e=>{if(e.key.startsWith('Arrow')||e.key==='Enter'){keys[e.key]=1;e.preventDefault()}});
+addEventListener('keyup',e=>delete keys[e.key]);
+function gamepad(){
+  let pad;try{pad=[...navigator.getGamepads()].find(Boolean)}catch(e){}
+  const a=pad?.axes||[],down=!!(keys.Enter||pad?.buttons.some(b=>b.pressed));
+  if(pad?.mapping==='standard'&&Math.hypot(a[2]||0,a[3]||0)>.5)twin=true; // two sticks: one per foot
+  if(down&&!wasDown){const now=performance.now();if(now-lastDown<400)align=true;lastDown=now} // double press recentres
+  wasDown=down;
+  const kx=(keys.ArrowRight?1:0)-(keys.ArrowLeft?1:0),ky=(keys.ArrowUp?1:0)-(keys.ArrowDown?1:0);
+  hands.forEach((h,i)=>{
+    const j=twin?i*2:0,x=kx||a[j]||0,y=ky||-(a[j+1]||0);
+    if(down||Math.hypot(x,y)>.3){
+      if(!h.pad){h.pad=true;h.sx=h.sy=0} // start in the middle and sweep, so a flick still pushes
+      h.sx+=(x-h.sx)*.25;h.sy+=(y-h.sy)*.25;h.held=true;
+    }else if(h.pad){h.pad=h.held=false;h.sx=h.sy=0}
+  });
+}
+// stick settings, remembered on this device
+const cfg={sL:136,cL:'#ffc928',sR:136,cR:'#ffc928',lens:0};
+try{Object.assign(cfg,JSON.parse(localStorage.getItem('sticks')))}catch(e){}
+function style(){for(const k of['L','R']){$(k).style.setProperty('--s',cfg['s'+k]+'px');$(k).style.setProperty('--c',cfg['c'+k]);$('p'+k).textContent=Math.round(cfg['s'+k]/1.36)+'%'}}
+for(const id in cfg){
+  $(id).value=cfg[id];
+  $(id).oninput=e=>{cfg[id]=e.target.value;style();try{localStorage.setItem('sticks',JSON.stringify(cfg))}catch(err){}};
+}
+style();
+$('gear').onclick=$('done').onclick=()=>$('panel').hidden=!$('panel').hidden;
+/* hand mode: five fingers on your paws, plus a window showing your real hands */
+let handMode=false,stream=null,facing='user';
+for(const h of hands){
+  h.stubs=h.mesh.children.slice();h.fingers=[];h.curl=0;
+  for(let i=0;i<5;i++){
+    const base=new T.Group(),mid=new T.Group();
+    if(i===4){base.position.set(-h.s*.09,0,.02);base.rotation.y=h.s*.9} // thumb
+    else base.position.set((i-1.5)*.055,.01,-.09);
+    mesh(new T.BoxGeometry(.06,.07,.13),h.grip,base,0,0,-.065);
+    mid.position.z=-.13;base.add(mid);
+    mesh(new T.BoxGeometry(.055,.06,.11),h.grip,mid,0,0,-.055);
+    base.visible=false;h.mesh.add(base);h.fingers.push(base);
+  }
+}
+function stopCam(){stream?.getTracks().forEach(t=>t.stop());stream=null;$('cam').srcObject=null}
+async function startCam(){
+  stopCam();$('irlmsg').textContent='Starting camera…';
+  try{
+    const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing}});
+    if(!handMode)return s.getTracks().forEach(t=>t.stop());
+    stopCam();stream=s;$('cam').srcObject=s;
+    $('cam').style.transform=facing==='user'?'scaleX(-1)':'';
+    $('irlmsg').textContent='Show your hands';if(!window.claude)loadTracker();
+  }catch(e){$('irlmsg').textContent='Camera unavailable here'}
+}
+function setHands(on){
+  handMode=on;$('hands').textContent=on?'Hands: on':'Hands: off';$('irl').hidden=!on;
+  for(const h of hands){h.stubs.forEach(m=>m.visible=!on);h.fingers.forEach(f=>f.visible=on);h.track=null;h.held=false}
+  return on?startCam():stopCam();
+}
+$('hands').onclick=()=>handMode?setHands(false):trackSetup();
+$('flip').onclick=()=>{facing=facing==='user'?'environment':'user';startCam()};
+/* hand tracking: your real hands drive the gorilla's. A fist grabs, an open hand lets go */
+let tracker=null,loading=null,lastFrame=-1,tone=null,scanning=false;
+function loadTracker(){ // detailed finger model, only loads on your own web host
+  loading=loading||(async()=>{
+    const base='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+    const mp=await import(base+'/vision_bundle.mjs');
+    tracker=await mp.HandLandmarker.createFromOptions(await mp.FilesetResolver.forVisionTasks(base+'/wasm'),{
+      baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',delegate:'CPU'},
+      runningMode:'VIDEO',numHands:2});
+  })().catch(()=>{loading=null});
+}
+function smartHands(v,front){
+  const r=tracker.detectForVideo(v,performance.now());
+  return r.landmarks.map((p,k)=>{
+    const w=r.worldLandmarks[k],len=(a,b)=>Math.hypot(w[a].x-w[b].x,w[a].y-w[b].y,w[a].z-w[b].z);
+    const px=(a,b)=>Math.hypot((p[a].x-p[b].x)*v.videoWidth/v.videoHeight,p[a].y-p[b].y);
+    const c=[5,9,13,17].map(m=>clamp((1.7-len(0,m+3)/len(0,m))/.6,0,1));
+    // the hand's real 3D turn: wrist to knuckle, and across the knuckles
+    const dir=(a,b)=>front?V(w[a].x-w[b].x,w[a].y-w[b].y,w[b].z-w[a].z):V(w[b].x-w[a].x,w[a].y-w[b].y,w[a].z-w[b].z);
+    const right=(r.handedness||r.handednesses)[k][0].categoryName==='Left'; // labels assume a mirrored picture
+    const Z=dir(0,9).normalize().negate(),X=dir(5,17).multiplyScalar(right?1:-1);
+    X.addScaledVector(Z,-X.dot(Z)).normalize();
+    const q=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(X,Z.clone().cross(X),Z));
+    return{q,right,x:front?1-p[9].x:p[9].x,y:p[9].y,size:Math.max(px(0,9),px(5,17)*1.3),grip:(c[0]+c[1]+c[2]+c[3])/4,
+      curls:[...c,clamp((1.3-len(4,17)/len(0,9))/.6,0,1)]};
+  });
+}
+/* built-in tracker: finds skin-coloured palms, so there is nothing to download */
+const cv=document.createElement('canvas'),cx=cv.getContext('2d',{willReadFrequently:true});
+function snap(v){
+  const H=96,W=Math.round(H*v.videoWidth/v.videoHeight);cv.width=W;cv.height=H;
+  cx.drawImage(v,0,0,W,H);
+  return{W,H,d:cx.getImageData(0,0,W,H).data};
+}
+const chroma=(d,i)=>[128-.169*d[i]-.331*d[i+1]+.5*d[i+2],128+.5*d[i]-.419*d[i+1]-.081*d[i+2]];
+let bg=null; // skin-coloured things that are not your hands: face, wood, walls
+function isSkin(d,i){
+  const[cb,cr]=chroma(d,i);
+  return(tone?Math.abs(cb-tone[0])<11&&Math.abs(cr-tone[1])<9:cb>77&&cb<127&&cr>136&&cr<176)&&d[i]+d[i+1]+d[i+2]>90;
+}
+let still=null,stillW=0;
+function learnBackground(){ // keeps only what stays put, so a hand on its way out isn't learned
+  const{W,H,d}=snap($('cam'));
+  if(!still||still.length!==W*H){still=new Uint8Array(W*H).fill(1);stillW=W}
+  for(let i=0;i<W*H;i++)if(!isSkin(d,i*4))still[i]=0;
+}
+function useBackground(){
+  if(!still)return;const W=stillW,H=still.length/W;bg=new Uint8Array(W*H);
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(still[y*W+x])
+    for(let b=Math.max(0,y-3);b<=Math.min(H-1,y+3);b++)bg.fill(1,b*W+Math.max(0,x-3),b*W+Math.min(W,x+4));
+  still=null;
+}
+function scanTone(){ // colour inside the circle; refuses blank walls and mixed pictures
+  const{W,H,d}=snap($('cam')),r=Math.round(H*.08),cs=[];
+  for(let y=(H>>1)-r;y<(H>>1)+r;y++)for(let x=(W>>1)-r;x<(W>>1)+r;x++)cs.push(chroma(d,(y*W+x)*4));
+  const mean=k=>cs.reduce((t,c)=>t+c[k],0)/cs.length,cb=mean(0),cr=mean(1);
+  const spread=Math.sqrt(cs.reduce((t,c)=>t+(c[0]-cb)**2+(c[1]-cr)**2,0)/cs.length);
+  if(spread>10||Math.hypot(cb-128,cr-128)<8)return false;
+  tone=[cb,cr];return true;
+}
+function simpleHands(v,front){
+  const{W,H,d}=snap(v),D=new Uint8Array(W*H),out=[];
+  for(let i=0;i<W*H;i++){
+    D[i]=isSkin(d,i*4)&&!(front&&bg&&bg[i])?255:0;
+  }
+  // distance to the nearest non-skin pixel: the biggest value is the middle of a palm
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x;if(D[i])D[i]=x&&y&&x<W-1&&y<H-1?Math.min(D[i],D[i-1]+1,D[i-W]+1):1}
+  for(let i=W*H-1;i>=0;i--)if(D[i]>1)D[i]=Math.min(D[i],D[i+1]+1,D[i+W]+1);
+  while(out.length<2){
+    let R=0,bx=0,by=0;
+    for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+      if(D[y*W+x]<=R)continue;
+      if(front&&x>W*.32&&x<W*.68&&y<H*.55)continue; // that is probably your face
+      if(out.some(o=>Math.hypot(x-o.bx,y-o.by)<o.R*4))continue;
+      R=D[y*W+x];bx=x;by=y;
+    }
+    if(R<4)break;
+    // count skin crossings on a ring around the palm: fingers cross it, a fist barely does
+    const on=k=>{const x=Math.round(bx+Math.cos(k*Math.PI/32)*R*2),y=Math.round(by+Math.sin(k*Math.PI/32)*R*2);return x>=0&&y>=0&&x<W&&y<H&&D[y*W+x]>0};
+    const ring=[...Array(64)].map((_,k)=>on(k)),arcs=[];
+    for(let k=0;k<64;k++)if(ring[k]&&!ring[(k+63)%64]){
+      let len=1;while(len<63&&ring[(k+len)%64])len++;
+      arcs.push({a:(k+(len-1)/2)*Math.PI/32,len});
+    }
+    // the arm is the arc that carries on far past the fingers (or out of the bottom or side)
+    const arm=arcs.filter(c=>{
+      for(let t=R*2;t<R*4;t++){
+        const x=Math.round(bx+Math.cos(c.a)*t),y=Math.round(by+Math.sin(c.a)*t);
+        if(x<0||y<0||x>=W||y>=H)break;
+        if(!D[y*W+x])return false;
+      }
+      return Math.sin(c.a)>-.5;
+    }).sort((m,c)=>c.len-m.len)[0];
+    let ux=0,uy=0;
+    if(arm){ux=-Math.cos(arm.a);uy=-Math.sin(arm.a)}
+    else for(const c of arcs){ux+=Math.cos(c.a);uy+=Math.sin(c.a)}
+    const n=arcs.length-(arm?1:0),roll=ux||uy?Math.atan2(front?-ux:ux,-uy):0;
+    out.push({bx,by,R,x:front?1-bx/W:bx/W,y:by/H,size:R/H,grip:n<1?1:n>1?0:.5,curls:[0,1,2,3,4].map(k=>k<n?0:1),
+      q:new T.Quaternion().setFromEuler(new T.Euler(1.2,0,-roll,'ZYX'))});
+    const st=[by*W+bx]; // wipe this whole hand and arm, so it can't count twice
+    while(st.length){const i=st.pop();if(D[i]){D[i]=0;st.push(i-1,i+1,i-W,i+W)}}
+  }
+  return out;
+}
+function trackHands(){
+  const v=$('cam'),on=!!(handMode&&stream),now=performance.now();
+  $('L').hidden=$('R').hidden=on&&hands.some(h=>now-h.seen<2000); // sticks return if no hand is seen
+  if(!on||v.readyState<2||v.currentTime===lastFrame)return;
+  lastFrame=v.currentTime;
+  const front=facing==='user';
+  const found=(tracker?smartHands:simpleHands)(v,front).sort((a,b)=>a.x-b.x);
+  lastFound=found;
+  const slot=[];
+  if(found.length>1){slot[0]=found[0];slot[1]=found[1]}
+  else if(found.length){
+    const f=found[0],near=hands.findIndex(h=>h.track&&Math.abs(h.x-f.x)<.25);
+    slot[near>=0?near:+(f.right??f.x>=.5)]=f;
+  }
+  if(!scanning)$('irlmsg').textContent=found.length?'Seeing '+found.length+': fist grabs':'Show your hands';
+  hands.forEach((h,i)=>{
+    const f=slot[i];
+    if(!f){if(h.track&&now-h.seen>400){h.track=null;h.held=false}return}
+    // a fist or open hand must last 3 frames, so grabbing can't flicker
+    const fist=f.grip>(h.held?.35:.65);
+    h.votes=fist!==h.held?(h.votes||0)+1:0;
+    if(h.votes>2){h.held=fist;h.votes=0}
+    const four=f.curls.slice(0,4);
+    h.fc=[...(h.s<0?four.reverse():four),f.curls[4]].map(x=>x*1.2);
+    h.size=h.track?h.size+(f.size-h.size)*.15:f.size;
+    if(!h.track)h.ref=h.size;else if(!h.held)h.ref+=(h.size-h.ref)*.01;
+    // the built-in tracker can't judge distance steadily, so its reach stays fixed
+    const depth=tracker?(h.size/h.ref-1)*1.5*(front?1:-1):0;
+    const to=V((f.x-.5)*2.6,(.5-f.y)*2.2-.2,-clamp(1+depth-(f.y-.5),.3,1.7));
+    if(!h.track){h.track=to;h.q=f.q}
+    else{
+      const d=h.track.distanceTo(to);
+      if(d>.9&&(h.jumps=(h.jumps||0)+1)<3)return; // ignore one-off jumps
+      h.jumps=0;
+      if(d>.03)h.track.lerp(to,clamp(d*2,.2,.7)); // steady small shakes, follow big moves
+      h.q.slerp(f.q,.3);
+    }
+    h.x=f.x;h.seen=now;
+  });
+}
+$('scan').onclick=()=>{ // learn your skin colour in your lighting
+  if(scanning||!stream)return;
+  let t=3;scanning=true;
+  const say=()=>$('irlmsg').textContent='Palm in the middle: '+t;
+  say();
+  const id=setInterval(()=>{
+    if(--t)return say();
+    clearInterval(id);scanning=false;
+    if(stream)scanTone();
+  },1000);
+};
+/* monkey computer: touch a button with a hand, or tap it on your screen */
+const mk={colour:'#eeeeee',n:3};
+try{Object.assign(mk,JSON.parse(localStorage.getItem('monkey')))}catch(e){}
+function canvasMap(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'));return new T.CanvasTexture(c)}
+const scr=document.createElement('canvas');scr.width=512;scr.height=288;
+const scrTex=new T.CanvasTexture(scr);
+mesh(new T.BoxGeometry(1.9,1.1,.1),mat(0x222226),scene,-6,4.25,-5.26);
+mesh(new T.PlaneGeometry(1.75,.98),new T.MeshBasicMaterial({map:scrTex}),scene,-6,4.25,-5.2);
+function drawScreen(){
+  const g=scr.getContext('2d');g.fillStyle='#0c1f14';g.fillRect(0,0,512,288);
+  g.fillStyle='#7dff9a';g.font='bold 40px monospace';g.fillText('BOK COMPUTER',40,58);
+  g.font='34px monospace';g.fillText('Boks: '+mk.n,40,125);g.fillText('Your feathers:',40,178);
+  g.fillStyle=mk.colour;g.fillRect(360,148,90,40);
+  g.fillStyle='#7dff9a';g.font='23px monospace';g.fillText('Tap or kick a button below',40,232);g.fillText('Saved automatically',40,264);
+  scrTex.needsUpdate=true;
+}
+const buttons=[];
+function button(x,y,color,act,text){
+  const m=mesh(new T.BoxGeometry(.22,.22,.1),mat(color),scene,x,y,-5.2);
+  if(text)mesh(new T.PlaneGeometry(.2,.2),new T.MeshBasicMaterial({transparent:true,map:canvasMap(64,64,g=>{g.fillStyle='#222';g.font='bold 60px sans-serif';g.textAlign='center';g.fillText(text,32,52)})}),m,0,0,.055);
+  buttons.push({m,act,on:false,box:new T.Box3(V(x-.11,y-.11,-5.25),V(x+.11,y+.11,-5.15))});
+}
+['#3b3f45','#8a5a3b','#17171c','#eeeeee','#2f7de1','#d93a3a','#37a34a','#f2c230']
+  .forEach((c,i)=>button(-6+(i-3.5)*.27,3.52,c,()=>mk.colour=c));
+button(-6.5,3.16,'#ffc928',()=>mk.n--,'−');
+button(-5.5,3.16,'#ffc928',()=>mk.n++,'+');
+function apply(){
+  mk.n=clamp(Math.round(+mk.n||1),1,pool.length);
+  bots.length=0;bots.push(...pool.slice(0,mk.n));
+  pool.forEach((b,i)=>{b.g.visible=i<mk.n;if(i>=mk.n)b.it=false});
+  all.length=0;all.push(P,...bots);
+  if(!all.some(a=>a.it)){bots[0].it=true;grace=5}
+  skin.color.set(P.it?0xd43be0:mk.colour);
+  drawScreen();
+}
+let store=null,edited=false,saving=Promise.resolve(),lastPress=0;
+function press(b){
+  lastPress=performance.now();edited=true;b.act();apply();navigator.vibrate?.(20);
+  try{localStorage.setItem('monkey',JSON.stringify(mk))}catch(e){}
+  const data={colour:mk.colour,n:mk.n};
+  if(store)saving=saving.then(()=>store.set(data)).catch(()=>{});
+}
+// a copy on your account, so your choices follow you to other browsers
+(async()=>{
+  try{
+    const db=await window.claude?.use?.('db'),user=await window.claude?.use?.('user');
+    if(!db||!user)return;
+    const doc=db.doc('data/users/'+await user.id()+'/monkey'),snap=await doc.get();
+    if(snap.exists&&!edited){const d=snap.data();mk.colour=d.colour;mk.n=d.n;apply()}
+    store=doc;
+  }catch(e){}
+})();
+function useComputer(now){
+  for(const b of buttons){
+    const on=playing&&setup<0&&hands.some(h=>(h.held||h.track)&&b.box.distanceToPoint(h.mesh.position)<.1);
+    if(on&&!b.on&&now-lastPress>350)press(b);
+    b.on=on;
+  }
+}
+let tap=null;const ray=new T.Raycaster();
+ren.domElement.addEventListener('pointerdown',e=>tap=[e.clientX,e.clientY]);
+ren.domElement.addEventListener('pointerup',e=>{
+  if(!tap||Math.hypot(e.clientX-tap[0],e.clientY-tap[1])>10)return;
+  ray.setFromCamera({x:e.clientX/innerWidth*2-1,y:1-e.clientY/innerHeight*2},cam);
+  const hit=ray.intersectObjects(buttons.map(b=>b.m),true)[0];
+  if(hit&&hit.distance<8)press(buttons.find(b=>b.m===hit.object||b.m===hit.object.parent));
+});
+apply();
+/* guided hand setup: the Bok game waits until your hands work */
+const STEPS=[
+  {text:'Prop your phone up so it can see you, then sit back so your hands fit in the picture.',wait:6},
+  {text:'Hold your open palm inside the circle.',wait:4,scan:true},
+  {text:'Now hide your hands and stay still while I learn the background.',wait:6,bg:true},
+  {text:'Show one OPEN hand beside your face.',test:f=>f.grip<.5},
+  {text:'Now make a FIST.',test:f=>f.grip>.5},
+  {text:'All set! A fist grabs and an open hand lets go.',wait:3}
+];
+let setup=-1,stepStart=0,goodSince=0,lastFound=[],camFailed=false,retry=false;
+function goStep(i){
+  // the hosted finger tracker needs no scan, and a headset camera moves too much to learn a background
+  while(STEPS[i]&&(tracker&&(STEPS[i].scan||STEPS[i].bg)||STEPS[i].bg&&facing!=='user'))i++;
+  if(i>=STEPS.length)return endSetup(true);
+  setup=i;stepStart=performance.now();goodSince=0;retry=false;
+  document.body.classList.toggle('scan',!!STEPS[i].scan);
+  if(STEPS[i].scan){tone=null;bg=null}
+  still=null;
+}
+function runSetup(now){
+  if(setup<0)return;
+  const s=STEPS[setup];let text=s.text;
+  if(!stream){stepStart=now;text=camFailed?'No camera. Open the game in Chrome or Safari and allow the camera.':'Starting the camera…'}
+  else if(s.test){
+    if(lastFound.some(s.test)){goodSince=goodSince||now;if(now-goodSince>600)return goStep(setup+1)}else goodSince=0;
+    if(now-stepStart>8000)bg=null; // the learned background may be hiding your hand, so drop it
+    if(now-stepStart>10000)text+=' Not seeing it? Add light, or tap Start over.';
+  }else{
+    const t=(now-stepStart)/1000;
+    if(s.bg&&t>3.5)learnBackground();
+    if(t>=s.wait){
+      if(!s.scan||scanTone()){if(s.bg)useBackground();return goStep(setup+1)}
+      retry=true;stepStart=now;
+    }
+    text=(retry?'I couldn’t see your palm there. ':'')+text+' '+Math.max(1,Math.ceil(s.wait-(now-stepStart)/1000));
+  }
+  $('wizStep').textContent='Hand setup: step '+(setup+1)+' of '+STEPS.length;
+  $('wizText').textContent=text;
+}
+function endSetup(ok){
+  setup=-1;document.body.classList.remove('setup','scan');$('wiz').hidden=true;
+  try{sessionStorage.removeItem('bokSetup')}catch(e){}
+  if(!ok)return void setHands(false);
+  if($('start')){$('start').remove();playing=true}
+  grace=Math.max(grace,5);
+}
+async function trackSetup(){
+  $('panel').hidden=true;$('wiz').hidden=false;document.body.classList.add('setup');
+  camFailed=false;goStep(0);
+  try{sessionStorage.setItem('bokSetup','1')}catch(e){} // allowing the camera can reload the page
+  await setHands(true);
+  camFailed=!stream;
+}
+$('trackbtn').onclick=$('trackbtn2').onclick=trackSetup;
+$('wizRedo').onclick=()=>goStep(0);
+$('wizSkip').onclick=()=>goStep(setup+1);
+$('wizCancel').onclick=()=>endSetup(false);
+$('play').onclick=()=>{$('start').remove();playing=true};
+/* gyroscope mode: turn the phone to look, and the hands follow */
+let perms=null,timer;
+window.claude?.use?.('permissions')?.then(p=>perms=p);
+async function setGyro(on){
+  gyroOn=on;$('gyrobtn').textContent=on?'Gyro: on':'Gyro: off';$('recenter').hidden=!on;clearTimeout(timer);
+  if(!on){
+    if(gyro){pitch=clamp(Math.asin(clamp(forward().y,-1,1)),-1.3,1);yaw=heading;gyro=null}
+    return;
+  }
+  align=true;
+  try{
+    const ios=window.DeviceOrientationEvent?.requestPermission?.(); // must start inside the tap
+    ios?.catch(()=>{});
+    await perms?.request(['motion']); // asks once, then allowing reloads the page
+    await ios;
+  }catch(e){}
+  timer=setTimeout(()=>{if(gyroOn&&!gyro){setGyro(false);$('gyrobtn').textContent='No gyro here'}},1500);
+}
+$('gyrobtn').onclick=()=>setGyro(!gyroOn);
+$('recenter').onclick=()=>align=true;
+let countdown,wake;
+$('vr').onclick=()=>{
+  vr=!vr;$('vr').textContent=vr?'Exit VR':'VR BOX';clearInterval(countdown);
+  document.body.classList.toggle('vr',vr);wake?.release().catch(()=>{});wake=null;
+  if(!vr)return setGyro(wasGyro);
+  wasGyro=gyroOn;
+  document.documentElement.requestFullscreen?.().then(()=>screen.orientation?.lock?.('landscape')).catch(()=>{});
+  navigator.wakeLock?.request('screen').then(w=>wake=w).catch(()=>{});
+  setGyro(true);
+  let left=5; // time to put the headset on, then centre again
+  $('vr').textContent='Centring in '+left;
+  countdown=setInterval(()=>{
+    $('vr').textContent=--left?'Centring in '+left:'Exit VR';
+    if(!left){clearInterval(countdown);align=true}
+  },1000);
+};
+addEventListener('deviceorientation',e=>{if(gyroOn&&e.alpha!=null)gyro=e});
+
+const forward=()=>V(0,0,-1).applyQuaternion(cam.quaternion);
+const eu=new T.Euler(),q1=new T.Quaternion(-Math.SQRT1_2,0,0,Math.SQRT1_2),q0=new T.Quaternion(),qd=new T.Quaternion(),qy=new T.Quaternion(),fix=new T.Quaternion();
+function aim(){
+  if(!gyro){cam.rotation.set(pitch,yaw,0,'YXZ');heading=yaw;return}
+  const D=Math.PI/180;
+  eu.set(gyro.beta*D,gyro.alpha*D,-gyro.gamma*D,'YXZ');
+  qd.setFromEuler(eu).multiply(q1)
+    .multiply(q0.setFromAxisAngle(V(0,0,1),-(screen.orientation?.angle??window.orientation??0)*D));
+  if(align){ // zero point: how you hold the phone now is the normal forward view
+    const f=V(0,0,-1).applyQuaternion(qd),flat=Math.hypot(f.x,f.z)<.3;
+    const d=flat?V(0,1,0).applyQuaternion(qd).multiplyScalar(f.y>0?-1:1):f;
+    const h=Math.atan2(-d.x,-d.z);
+    yaw=heading-h;
+    // VR centres on the horizon, normal view looks a little down at your hands
+    fix.copy(qd).invert().multiply(qy.setFromEuler(eu.set(vr?0:-.42,h,0,'YXZ')));
+    align=false;
+  }
+  cam.quaternion.setFromAxisAngle(UP,yaw).multiply(qd).multiply(fix);
+  const f=forward();
+  if(Math.hypot(f.x,f.z)>.2)heading=Math.atan2(-f.x,-f.z);
+}
+
+/* your gorilla: a stuck hand stays stuck until you let go of its stick */
+// reach is measured from your eyes, so hands go where the camera looks
+const reach=h=>h.track?h.track.clone():h.held?V(h.s*.45+h.sx*.7,-.5+h.sy*.9,-1.05-h.sy*.35):V(h.s*.55,-.3,-.95);
+const fromBody=v=>v.clone().applyQuaternion(cam.quaternion).add(V(0,.45,0));
+function movePlayer(dt){
+  const old=P.p.clone(),sum=V();let n=0,total=0;
+  for(const h of hands){
+    const before=h.local.clone();
+    h.local.lerp(reach(h),1-Math.exp(-dt*18));
+    if(!h.held)h.anchor=h.on=null;
+    if(!h.anchor)continue;
+    const move=before.sub(h.local).applyQuaternion(cam.quaternion);
+    const w=move.length()+.001; // the hand you are moving does the steering
+    if(h.on){const next=h.on.p.clone().add(h.rel);move.add(next.clone().sub(h.anchor));h.anchor.copy(next)}
+    sum.addScaledVector(move,w);total+=w;n++;
+  }
+  if(n){
+    P.p.addScaledVector(sum,1/total);
+    for(const h of hands)if(h.anchor){ // arms only stretch so far
+      const d=P.p.clone().sub(h.anchor);
+      if(d.length()>2.4)P.p.copy(h.anchor).add(d.setLength(2.4));
+    }
+    P.v.lerp(P.p.clone().sub(old).multiplyScalar(1.5/dt),.3);
+  }else{P.v.y-=12*dt;P.p.addScaledVector(P.v,dt)}
+  const s=Math.hypot(P.v.x,P.v.z);if(s>9){P.v.x*=9/s;P.v.z*=9/s}
+  P.v.y=clamp(P.v.y,-14,7.5);
+  if(collide(P.p,P.v,.45)&&!n){const f=Math.exp(-3*dt);P.v.x*=f;P.v.z*=f}
+  for(const h of hands){
+    h.off.copy(fromBody(h.local));
+    if(!h.held||h.anchor)continue;
+    const want=reach(h),to=fromBody(want);
+    const c=touch(P.p,to.clone().add(P.p));
+    if(c){
+      h.anchor=c.pos;h.on=c.on||null;if(h.on)h.rel.copy(c.pos).sub(h.on.p);
+      h.local.copy(want);h.off.copy(to);navigator.vibrate?.(8);
+    }
+  }
+  if(P.p.y<-5||Math.abs(P.p.x)>75||Math.abs(P.p.z)>75){P.p.set(0,3,4);P.v.set(0,0,0);for(const h of hands)h.anchor=h.on=null}
+}
+
+/* computer gorillas */
+function moveBot(b,it,dt,time){
+  let dx,dz,target=null;
+  if(b===it){
+    target=all.filter(a=>a!==b).sort((a,c)=>a.p.distanceTo(b.p)-c.p.distanceTo(b.p))[0];
+    dx=target.p.x-b.p.x;dz=target.p.z-b.p.z;
+  }else if(b.p.distanceTo(it.p)<9){
+    dx=b.p.x-it.p.x;dz=b.p.z-it.p.z;
+    const l=Math.hypot(dx,dz)||1;dx/=l;dz/=l;
+    const r=zoneAt(b.p.x,b.p.z); // turn away from the edges of the place it is in
+    if(r){if(b.p.x<r[1]+6)dx+=1.6;if(b.p.x>r[2]-6)dx-=1.6;if(b.p.z<r[3]+6)dz+=1.6;if(b.p.z>r[4]-6)dz-=1.6}
+  }else{
+    if((b.t-=dt)<0){b.t=2;b.dir=Math.random()*6.3}
+    dx=Math.sin(b.dir);dz=Math.cos(b.dir);
+  }
+  const speed=b===it&&grace>0?0:b===it?3.4:3,k=speed/(Math.hypot(dx,dz)||1);
+  b.v.x=dx*k;b.v.z=dz*k;b.v.y-=12*dt;
+  b.p.addScaledVector(b.v,dt);
+  const floor=collide(b.p,b.v,.45);
+  if(speed&&Math.hypot(b.v.x,b.v.z)<speed*.7)b.v.y=4;         // climb
+  else if(floor&&speed){
+    const up=target?target.p.y-b.p.y:0,far=Math.hypot(dx,dz);
+    b.v.y=up>1&&far<6?Math.sqrt(24*(up+1)):2.5;               // leap or hop
+  }
+  if(!zoneAt(b.p.x,b.p.z)||b.p.y<-3){b.p.set(0,1,0);b.v.set(0,0,0)} // back to the middle of Bok Forest
+  b.g.position.copy(b.p);
+  b.g.rotation.y=Math.atan2(dx,dz);
+  b.legs.forEach((l,i)=>{ // they walk on their feet the way you do
+    const a=time*.013+i*Math.PI,move=speed?1:0;
+    l.foot.position.set(l.s*.6,-.38+Math.max(0,Math.cos(a))*.3*move,.4+Math.sin(a)*.35*move);
+    reachLeg(l.leg,V(l.s*.34,.08,.05),l.foot.position);
+  });
+}
+
+let zone=null,zoneTimer;
+function welcome(){ // announce each place for 5 seconds
+  const name=zoneAt(P.p.x,P.p.z,1)?.[0];
+  if(!name||name===zone)return;
+  zone=name;$('zone').textContent=$('zone2').textContent='You are in '+name;
+  clearTimeout(zoneTimer);zoneTimer=setTimeout(()=>$('zone').textContent=$('zone2').textContent='',5000);
+}
+function update(dt,time){
+  welcome();
+  gamepad();
+  // an open hand at the edge of the camera picture turns you
+  for(const h of hands){
+    h.edge=h.track&&!h.held&&(h.x<.1||h.x>.9)?(h.edge||0)+dt:0;
+    if(h.edge>.6)yaw+=(h.x<.5?1.2:-1.2)*dt;
+  }
+  movePlayer(dt);
+  let it=all.find(a=>a.it);
+  for(const b of bots)moveBot(b,it,dt,time);
+  if(grace>0)grace-=dt;
+  else{
+    if(!P.it)safe+=dt;
+    for(const o of all){
+      if(o===it)continue;
+      const handTag=it===P&&hands.some(h=>(h.anchor||P.p.clone().add(h.off)).distanceTo(o.p)<.95);
+      if(handTag||it.p.distanceTo(o.p)<1.05){
+        if(it===P)tags++;
+        it.it=false;o.it=true;it=o;grace=3;navigator.vibrate?.(200);break;
+      }
+    }
+  }
+  for(const b of bots){b.m.color.set(b.it?0xd43be0:b.color);b.m.emissive.set(b.it?0x4a0055:0)}
+  skin.color.set(P.it?0xd43be0:mk.colour);
+  hands.forEach((h,i)=>{
+    h.grip.emissive.set(h.anchor?0x4a2600:0);
+    $(i?'R':'L').firstElementChild.classList.toggle('on',!!h.anchor);
+  });
+  $('hud').innerHTML=(P.it?'You’re it! Go tag a Bok':it.name+' is it! Keep away')+
+    `<small>${grace>0?'Chase starts in '+Math.ceil(grace):'Safe for '+Math.floor(safe)+' s, tags made: '+tags}</small>`;
+}
+
+let rt=null;
+const post=new T.Scene(),ortho=new T.OrthographicCamera(-1,1,1,-1,0,1);
+const warp=new T.ShaderMaterial({uniforms:{t:{value:null},shift:{value:0}},
+  vertexShader:'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}',
+  fragmentShader:`uniform sampler2D t;uniform float shift;varying vec2 u;
+  void main(){
+    float e=step(.5,u.x);                       // which eye
+    vec2 c=vec2(.25+.5*e,.5);
+    vec2 p=(u-c-vec2(shift*(1.-2.*e),0.))*vec2(4.,2.);
+    float r=dot(p,p);
+    vec2 q=c+p*(1.+.2*r+.1*r*r)*.88/vec2(4.,2.); // bend the picture against the lens
+    bool o=q.x<.5*e||q.x>.5*e+.5||q.y<0.||q.y>1.;
+    gl_FragColor=o?vec4(0.,0.,0.,1.):texture2D(t,q);
+  }`});
+mesh(new T.PlaneGeometry(2,2),warp,post);
+function renderLenses(W,H){
+  const r=ren.getPixelRatio(),bw=Math.floor(W*r),bh=Math.floor(H*r);
+  if(!rt||rt.width!==bw||rt.height!==bh){rt?.dispose();rt=new T.WebGLRenderTarget(bw,bh)}
+  for(const s of[-1,1]){
+    const x=s>0?bw>>1:0,eye=V(s*.032,0,0).applyQuaternion(cam.quaternion);
+    rt.viewport.set(x,0,bw>>1,bh);rt.scissor.set(x,0,bw>>1,bh);rt.scissorTest=true;
+    ren.setRenderTarget(rt);cam.position.add(eye);ren.render(scene,cam);cam.position.sub(eye);
+  }
+  warp.uniforms.t.value=rt.texture;warp.uniforms.shift.value=cfg.lens*.002;
+  ren.setRenderTarget(null);ren.setScissorTest(false);ren.setViewport(0,0,W,H);ren.render(post,ortho);
+}
+function size(){ren.setSize(innerWidth,innerHeight)}
+addEventListener('resize',size);size();
+let last=performance.now();
+try{if(sessionStorage.getItem('bokSetup')){sessionStorage.removeItem('bokSetup');trackSetup()}}catch(e){}
+function loop(now){
+  const dt=Math.min((now-last)/1000,1/30);last=now;
+  trackHands();runSetup(now);
+  if(vr)$('hud2').innerHTML=$('hud').innerHTML;
+  if(playing&&$('panel').hidden&&setup<0&&dt>0)update(dt,now);else for(const b of bots)b.g.position.copy(b.p);
+  aim();
+  cam.position.copy(P.p);cam.position.y+=.45;
+  for(const h of hands){
+    const end=h.anchor?h.anchor.clone():P.p.clone().add(fromBody(h.local)),sh=V(h.s*.34,0,-.05).applyAxisAngle(UP,heading).add(P.p);
+    h.mesh.position.copy(end);if(h.track)h.mesh.quaternion.copy(cam.quaternion).multiply(h.q);else if(!h.anchor)h.mesh.quaternion.copy(cam.quaternion);
+    h.curl+=((h.anchor?1.1:h.held?.6:.1)-h.curl)*.3; // open when free, closed on a grab
+    h.fingers.forEach((f,i)=>{const c=h.track?h.fc[i]:h.curl;f.rotation.x=-c;f.children[1].rotation.x=-c});
+    const d=end.clone().sub(sh);
+    h.arm.position.copy(sh).addScaledVector(d,.5);
+    h.arm.scale.y=d.length();
+    h.arm.quaternion.setFromUnitVectors(UP,d.normalize());
+  }
+  useComputer(now);
+  const W=innerWidth,H=innerHeight,w=vr?W/2:W;
+  cam.aspect=w/H;cam.fov=vr?96:w<H?92:75;cam.updateProjectionMatrix();
+  if(vr)renderLenses(W,H);
+  else{ren.setRenderTarget(null);ren.setScissorTest(false);ren.setViewport(0,0,W,H);ren.render(scene,cam)}
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
