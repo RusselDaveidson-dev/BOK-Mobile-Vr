@@ -13,6 +13,7 @@ jobs:
         with:
           node-version: 20
       - run: npm ci || npm install
+      - run: npm install @capacitor/core @capacitor/cli @capacitor/ios
       - run: npx cap add ios
       - run: npx cap sync ios
       - name: Build unsigned iOS app
